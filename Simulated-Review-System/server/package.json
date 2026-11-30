@@ -1,0 +1,19 @@
+{
+  "name": "simulated-review-system-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "抖音风格评论系统：Node.js 中间层，桥接前端与 C 多叉树引擎",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node seed.js",
+    "e2e": "node e2e.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
