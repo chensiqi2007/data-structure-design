@@ -1,5 +1,14 @@
 # data-structure-design
 
+本仓库收录两个独立项目，一个偏工程实践，一个偏数据结构落地：
+
+| 项目 | 技术栈 | 目录 |
+| --- | --- | --- |
+| Time Music Player（音乐播放器） | Tauri 2 + Vue 3 + TypeScript + Rust | 见下方说明 |
+| 模拟抖音评论系统（评论多叉树） | C + Node.js(Express) + 单页前端 | [`Simulated-Review-System/`](./Simulated-Review-System) |
+
+---
+
 ## 音乐播放器
 ### Time Music Player 
 
@@ -22,4 +31,70 @@ URL Time Passport SSO：集成 Time OS 统一认证中心，支持桌面端本�
 全屏歌词自定义背景：支持自定义歌词页背景风格与背景图片。
 无边框窗口与快捷操作：完善无边框窗口顶部标题栏拖拽体验，支持 Ctrl + K 全局搜索快捷键、悬浮播放队列抽屉与原生 rodio 本地无损曲库引擎。
 
-链接：[https://github.com/chensiqi2007/time-music-player]
+链接：[Time Music Player](https://github.com/chensiqi2007/time-music-player)
+
+---
+
+## 模拟抖音评论系统
+
+把「C 语言多叉树」做成一条完整链路：C 引擎负责数据结构与持久化，Node.js 负责接口，前端还原抖音评论区。评论区本质是一片森林——每条主评论是一棵多叉树根，回复挂在 `children` 动态数组上。
+
+### 架构
+
+```text
+浏览器 (public/index.html)
+        │  fetch JSON
+        ▼
+Node.js 中间层 (server/server.js)      Express + 串行队列互斥锁 + 原子写盘
+        │  child_process.execFile（参数数组，免转义）
+        ▼
+C 多叉树引擎 (core/comment_system.exe)  读 JSON → 建树 → 一次操作 → 写 JSON
+        │
+        ▼
+data/comments.json（UTF-8）
+```
+
+### 数据结构
+
+- `CommentNode`：`id / author / content / timestamp / likeCount`，加上 `parent`、`children`（二级指针动态数组）、`childCount`、`childCapacity`、`depth`。
+- `CommentSystem`：森林结构，`rootComments` 动态数组 + `nextId`。
+- 扩容：节点子数组与森林数组均为 **4 → 8 → 16** 翻倍（`realloc`），前端「树结构」面板实时显示每个节点的 `childCount / childCapacity`。
+- 深度限制：`MAX_DEPTH = 3`，主评论 `depth = 0`，第 4 层继续回复会被拒绝。
+- 删除：后序遍历释放整棵子树，父节点数组前移补位；主评论还要从森林数组移除。
+- 持久化：CLI 无状态，每次「读文件 → 建树 → 操作 → 写回」，写盘走 `.tmp` + 原子替换。
+
+### 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/comments` | 整片森林 + 统计（主评论数、总评论数、平均回复数、最大层级） |
+| GET | `/api/search?mode=author\|content\|id&q=` | 检索 |
+| POST | `/api/comments` | 发表主评论 |
+| POST | `/api/comments/:id/reply` | 回复，超过 3 层返回 400 |
+| POST | `/api/comments/:id/like` | 点赞 |
+| DELETE | `/api/comments/:id` | 级联删除，返回影响节点数 |
+
+### 前端
+
+上半屏是「视频页」，下半屏是白色评论半屏：头像按昵称哈希取色、`@被回复人` 高亮、点赞乐观更新（失败回滚）、子回复逐层缩进并自动折叠、底部固定输入栏支持「回复 @xxx」态。右侧抽屉按前序遍历展示多叉树内存结构，可直接删节点。
+
+### 快速开始
+
+```powershell
+cd Simulated-Review-System
+.\start.ps1          # 编译引擎 + 装依赖 + 写种子数据 + 起服务
+# 打开 http://localhost:3000
+```
+
+也可以分步执行：`.\build.ps1` 编译，`cd server; npm install`，`node seed.js` 写演示数据，`node server.js` 启动。命令行版引擎用法与完整说明见 [`Simulated-Review-System/README.md`](./Simulated-Review-System/README.md)。
+
+### 两个 Windows 上的坑
+
+**中文乱码**：不能用 `-fexec-charset=GBK` —— 控制台是好看了，但 Node.js 子进程拿到的是 GBK 字节流，JSON 直接废掉。改为全程 UTF-8：`-municode` 编译 + `wmain` 取宽字符命令行再转 UTF-8（否则 CRT 会按 CP936 转换 `argv`，中文参数进程序就坏了），运行时 `SetConsoleOutputCP(CP_UTF8)`，文件用二进制模式读写。
+
+**并发写坏文件**：C 引擎是「读-改-写」模型，两个点赞同时进来会互相覆盖。接口层用 Promise 队列把写操作串行化，C 端再用原子替换写入。
+
+### 截图
+
+![评论区](./Simulated-Review-System/docs/screenshot-comments.png)
+![多叉树内存结构](./Simulated-Review-System/docs/screenshot-tree.png)
