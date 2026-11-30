@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>干员协作网络 · RHODES ISLAND HR TERMINAL</title>
+<link rel="icon" href="data:," />
+<style>
+/* ======================================================================
+   TOKENS
+   ====================================================================== */
+:root{
+  --ink:#07080A;
+  --panel:#0E1013;
+  --panel-2:#141719;
+  --paper:#ECE9E2;
+  --muted:#9A9FA4;
+  --dim:#5E6469;
+  --line:rgba(236,233,226,.13);
+  --line-2:rgba(236,233,226,.3);
+  --accent:#FF5A1F;
+  --accent-soft:rgba(255,90,31,.16);
+  --cyan:#5FC9D8;
+  --font-display:"Bahnschrift SemiCondensed","Bahnschrift","HarmonyOS Sans SC","Microsoft YaHei UI",sans-serif;
+  --font-body:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+  --font-mono:"Cascadia Mono","Consolas","SF Mono","Roboto Mono",monospace;
+  --cut:10px;
+  --ease:cubic-bezier(.2,.7,.3,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;color:var(--paper);background:var(--ink);
+  font-family:var(--font-body);font-size:13px;line-height:1.5;
+  overflow:hidden;
+  background-image:
+    radial-gradient(1100px 640px at 14% -12%,rgba(255,90,31,.07),transparent 62%),
+    radial-gradient(900px 620px at 96% 112%,rgba(95,201,216,.055),transparent 66%);
+}
+::selection{background:rgba(255,90,31,.28)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select{font:inherit;color:inherit;background:none;border:0;outline:none}
+ul{list-style:none;margin:0;padding:0}
+h1,h2,h3,p{margin:0}
+
+/* 全局网格 + 暗角，制造「战术终端」的底噪 */
+.noise{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.021) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.021) 1px,transparent 1px);
+  background-size:52px 52px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 42%,#000 38%,transparent 100%);
+  mask-image:radial-gradient(ellipse at 50% 42%,#000 38%,transparent 100%);
+}
+.vignette{
+  position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(ellipse at 50% 45%,transparent 52%,rgba(0,0,0,.55) 100%);
+}
+
+/* ======================================================================
+   SHELL
+   ====================================================================== */
+.shell{
+  position:relative;z-index:2;
+  height:100dvh;display:grid;
+  grid-template-rows:68px minmax(0,1fr) 74px;
+  gap:0;
+}
+
+/* ------------------------------- 顶栏 ------------------------------- */
+.bar{
+  position:relative;display:flex;align-items:center;gap:18px;
+  padding:0 18px;
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(20,23,26,.92),rgba(10,12,13,.94));
+  backdrop-filter:blur(6px);
+}
+.bar::after{
+  content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;
+  background:repeating-linear-gradient(45deg,var(--accent) 0 7px,transparent 7px 15px);
+  opacity:.34;
+}
+.brand{display:flex;align-items:center;gap:12px;flex:none}
+.mark{
+  position:relative;width:38px;height:38px;flex:none;
+  display:grid;place-items:center;
+  border:1px solid var(--line-2);
+  font-family:var(--font-display);font-size:15px;letter-spacing:.1em;
+  color:var(--paper);
+}
+.mark::before{
+  content:"";position:absolute;inset:4px;border:1px solid rgba(255,90,31,.42);
+}
+.mark::after{
+  content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;
+  background:var(--accent);
+}
+.brand-text h1{
+  font-family:var(--font-display);font-size:19px;font-weight:600;
+  letter-spacing:.02em;line-height:1.15;
+}
+.brand-text p{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.19em;
+  color:var(--dim);margin-top:3px;text-transform:uppercase;
+}
+
+.ticker{
+  flex:1;min-width:0;display:flex;align-items:center;gap:9px;
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
+  color:var(--dim);white-space:nowrap;overflow:hidden;
+  border-left:1px solid var(--line);padding-left:18px;
+}
+.ticker .pulse{
+  width:6px;height:6px;flex:none;background:var(--accent);
+  box-shadow:0 0 0 0 rgba(255,90,31,.5);animation:pulse 2.4s infinite;
+}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 0 rgba(255,90,31,.45)}
+  70%{box-shadow:0 0 0 7px rgba(255,90,31,0)}
+  100%{box-shadow:0 0 0 0 rgba(255,90,31,0)}
+}
+.ticker b{color:var(--muted);font-weight:400}
+
+.bar-right{display:flex;align-items:center;gap:14px;flex:none}
+.clock{display:flex;align-items:baseline;gap:5px}
+.clock b{font-family:var(--font-mono);font-size:14px;letter-spacing:.08em}
+.clock i{font-family:var(--font-mono);font-size:8.5px;color:var(--dim);font-style:normal;letter-spacing:.14em}
+
+/* ------------------------------ 按钮 ------------------------------ */
+.btn-solid,.btn-line{
+  font-family:var(--font-display);font-size:11.5px;letter-spacing:.12em;
+  padding:8px 15px;text-transform:uppercase;
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+  transition:transform .16s var(--ease),background .16s,color .16s,border-color .16s;
+  white-space:nowrap;
+}
+.btn-solid{background:var(--paper);color:#0A0B0C;font-weight:600}
+.btn-solid:hover{background:#fff;transform:translateY(-1px)}
+.btn-line{border:1px solid var(--line-2);color:var(--muted)}
+.btn-line:hover{color:var(--paper);border-color:rgba(255,90,31,.5);transform:translateY(-1px)}
+.btn-solid.sm,.btn-line.sm{padding:6px 11px;font-size:10.5px}
+
+/* ======================================================================
+   WORKSPACE
+   ====================================================================== */
+.workspace{
+  min-height:0;display:grid;
+  grid-template-columns:266px minmax(0,1fr) 342px;
+  gap:10px;padding:10px;
+}
+
+.panel{
+  position:relative;min-height:0;display:flex;flex-direction:column;
+  background:
+    linear-gradient(168deg,rgba(22,26,29,.94) 0%,rgba(11,13,15,.96) 58%,rgba(9,11,12,.97) 100%);
+  border:1px solid var(--line);
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),
+                    calc(100% - var(--cut)) 100%,0 100%,0 var(--cut));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 18px 40px -30px #000;
+}
+/* 面板右上角的对位刻线 */
+.panel::before{
+  content:"";position:absolute;right:10px;top:10px;width:14px;height:14px;
+  border-top:1px solid rgba(236,233,226,.22);
+  border-right:1px solid rgba(236,233,226,.22);
+  pointer-events:none;
+}
+
+.panel-head{
+  flex:none;display:flex;align-items:center;gap:9px;min-width:0;
+  padding:11px 13px 10px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent);
+}
+.panel-head::before{
+  content:"";width:3px;height:13px;flex:none;background:var(--accent);
+  box-shadow:0 0 10px rgba(255,90,31,.5);
+}
+.panel-head .zh{font-size:12.5px;letter-spacing:.08em;white-space:nowrap;flex:none}
+.panel-head .en{
+  font-family:var(--font-mono);font-size:8.5px;letter-spacing:.2em;
+  color:var(--dim);text-transform:uppercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+}
+.badge{
+  margin-left:auto;flex:none;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.1em;
+  color:var(--accent);border:1px solid rgba(255,90,31,.34);
+  padding:1px 6px;background:rgba(255,90,31,.07);
+}
+
+/* ------------------------------ 干员列表 ------------------------------ */
+.roster-panel{padding-bottom:0}
+.search-row{
+  flex:none;display:flex;align-items:center;gap:8px;
+  padding:10px 12px;border-bottom:1px solid rgba(236,233,226,.07);
+}
+.search-row::before{
+  content:"";width:11px;height:11px;flex:none;
+  border:1px solid var(--dim);border-radius:50%;
+  box-shadow:7px 7px 0 -6px var(--dim);
+}
+.search-row input{
+  flex:1;min-width:0;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;
+  color:var(--paper);
+}
+.search-row input::placeholder{color:var(--dim);letter-spacing:.12em}
+.search-row .key{
+  font-family:var(--font-mono);font-size:9px;color:var(--dim);
+  border:1px solid var(--line);padding:1px 5px;
+}
+
+.roster{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 8px}
+.roster::-webkit-scrollbar{width:6px}
+.roster::-webkit-scrollbar-thumb{background:rgba(236,233,226,.16)}
+.roster::-webkit-scrollbar-track{background:transparent}
+
+.op{
+  position:relative;display:grid;grid-template-columns:30px minmax(0,1fr) 34px;
+  align-items:center;gap:8px;padding:9px 8px 9px 10px;cursor:pointer;
+  border-bottom:1px solid rgba(236,233,226,.055);
+  transition:background .15s var(--ease),transform .15s var(--ease);
+}
+.op:hover{background:rgba(255,255,255,.035);transform:translateX(2px)}
+.op.active{background:linear-gradient(90deg,rgba(255,90,31,.16),transparent 72%)}
+.op.active::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent);
+  box-shadow:0 0 12px rgba(255,90,31,.7);
+}
+.op .no{font-family:var(--font-mono);font-size:9.5px;color:var(--dim);letter-spacing:.08em}
+.op .nm{
+  font-size:13px;letter-spacing:.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.op.active .nm{color:#fff}
+.op .dg{
+  text-align:right;font-family:var(--font-mono);font-size:11px;color:var(--muted);
+}
+.op .dg b{color:var(--paper);font-weight:600;margin-right:2px}
+.roster .empty-row{padding:22px 10px;color:var(--dim);font-size:11.5px;text-align:center}
+
+.panel-foot{
+  flex:none;display:flex;justify-content:space-between;
+  padding:7px 12px;border-top:1px solid rgba(236,233,226,.07);
+  font-family:var(--font-mono);font-size:8.5px;letter-spacing:.16em;color:var(--dim);
+}
+
+/* ------------------------------ 拓扑图 ------------------------------ */
+.map-panel{overflow:hidden}
+.map-head-tools{margin-left:auto;display:flex;gap:12px;align-items:center}
+.legend{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:8.5px;color:var(--dim);letter-spacing:.1em}
+.legend i{width:8px;height:8px;display:inline-block}
+.legend .dot-i{border:1px solid rgba(236,233,226,.5);border-radius:50%}
+.legend .line-i{height:1px;background:rgba(236,233,226,.35)}
+.legend .path-i{height:2px;background:var(--accent)}
+.legend .ring-i{border:1px dashed rgba(236,233,226,.45);border-radius:50%}
+
+.map-stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.map-stage::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(circle at 50% 50%,rgba(255,90,31,.06),transparent 58%),
+    repeating-linear-gradient(0deg,transparent 0 47px,rgba(236,233,226,.035) 47px 48px),
+    repeating-linear-gradient(90deg,transparent 0 47px,rgba(236,233,226,.035) 47px 48px);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 50%,#000 30%,transparent 82%);
+  mask-image:radial-gradient(ellipse at 50% 50%,#000 30%,transparent 82%);
+}
+.watermark{
+  position:absolute;left:50%;top:56%;transform:translate(-50%,-50%) rotate(-11deg);
+  font-family:var(--font-display);font-size:clamp(42px,7vw,92px);letter-spacing:.16em;
+  color:rgba(236,233,226,.028);white-space:nowrap;pointer-events:none;user-select:none;
+}
+.hud{
+  position:absolute;font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;
+  color:var(--dim);pointer-events:none;text-transform:uppercase;
+}
+.hud-tl{left:14px;top:11px}
+.hud-tr{right:14px;top:11px;color:var(--muted)}
+.hud-bl{left:14px;bottom:11px}
+.hud-br{right:14px;bottom:11px;max-width:62%;text-align:right;color:var(--muted)}
+.hud-tr b{color:var(--accent);font-weight:600}
+
+svg#graph{position:relative;display:block;width:100%;height:100%}
+
+.node{cursor:pointer}
+.node .hit{fill:transparent}
+.node .ring{
+  fill:rgba(11,13,15,.94);stroke:rgba(236,233,226,.34);stroke-width:1;
+  transition:stroke .18s,fill .18s,opacity .18s;
+}
+.node .dot{fill:rgba(236,233,226,.62);transition:fill .18s,opacity .18s}
+.node .no{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;
+  fill:var(--dim);text-anchor:middle;transition:fill .18s;
+}
+.node .label{
+  font-family:var(--font-body);font-size:11.5px;fill:var(--paper);
+  text-anchor:middle;letter-spacing:.04em;
+  paint-order:stroke;stroke:rgba(7,8,10,.9);stroke-width:3px;stroke-linejoin:round;
+  transition:fill .18s,opacity .18s;
+}
+.node.neighbor .ring{stroke:rgba(95,201,216,.62)}
+.node.neighbor .dot{fill:var(--cyan)}
+.node:hover .ring{stroke:rgba(236,233,226,.9);stroke-width:1.8}
+.node:hover .no{fill:var(--paper)}
+.node.active .ring{stroke:var(--accent);stroke-width:2;fill:rgba(255,90,31,.12)}
+.node.active .dot{fill:var(--accent)}
+.node.active .label{fill:#fff;font-weight:600}
+.node.in-comp .ring{stroke:rgba(255,90,31,.45)}
+.node.dim{opacity:.38}
+
+.edge{
+  stroke:rgba(236,233,226,.2);stroke-width:1;
+  transition:stroke .2s,opacity .2s,stroke-width .2s;
+}
+.ring-label{
+  font-family:var(--font-mono);font-size:8px;letter-spacing:.14em;
+  fill:rgba(236,233,226,.3);text-anchor:middle;
+}
+.edge.lit{stroke:rgba(95,201,216,.4)}
+.edge.trace-on{stroke:rgba(255,90,31,.85);stroke-width:1.7}
+.edge.dim{opacity:.16}
+
+.trace{
+  fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;
+  stroke-dasharray:9 11;animation:flow 1.05s linear infinite;
+  filter:drop-shadow(0 0 5px rgba(255,90,31,.55));pointer-events:none;
+}
+@keyframes flow{to{stroke-dashoffset:-40}}
+.trace-dot{fill:var(--accent);animation:nodeIn .4s var(--ease) both}
+@keyframes nodeIn{from{opacity:0}to{opacity:1}}
+
+/* ------------------------------ 详情面板 ------------------------------ */
+.detail-panel{overflow:hidden}
+.file{flex:1;min-height:0;overflow-y:auto;padding:12px 13px 16px}
+.file::-webkit-scrollbar{width:6px}
+.file::-webkit-scrollbar-thumb{background:rgba(236,233,226,.16)}
+
+.placeholder{
+  flex:1;display:grid;place-content:center;gap:10px;padding:24px;text-align:center;
+}
+.placeholder .big{
+  font-family:var(--font-display);font-size:13px;letter-spacing:.28em;color:var(--dim);
+}
+.placeholder .sub{font-size:11.5px;color:var(--dim);line-height:1.9}
+.placeholder::before{
+  content:"";width:56px;height:56px;margin:0 auto 6px;
+  border:1px solid var(--line-2);
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  background:
+    linear-gradient(135deg,transparent 46%,rgba(255,90,31,.35) 46% 54%,transparent 54%),
+    rgba(255,255,255,.02);
+}
+
+.file-id{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.file-id .no{
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--accent);
+}
+.file-id .tag{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.18em;color:var(--dim)}
+/* 档案条码：纯装饰的斜纹块，强化「档案」气质 */
+.file-id .barcode{
+  margin-left:auto;width:64px;height:12px;
+  background:repeating-linear-gradient(90deg,
+    rgba(236,233,226,.5) 0 1px, transparent 1px 3px,
+    rgba(236,233,226,.28) 3px 5px, transparent 5px 9px);
+}
+.file-head{position:relative}
+.file-head .ghost-no{
+  position:absolute;right:0;top:-6px;
+  font-family:var(--font-display);font-size:52px;line-height:1;
+  color:rgba(255,90,31,.09);letter-spacing:.02em;pointer-events:none;user-select:none;
+}
+.file-name{
+  font-family:var(--font-display);font-size:26px;line-height:1.12;letter-spacing:.03em;
+  margin:2px 0 8px;
+}
+.file-meta{display:flex;gap:16px;font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--dim)}
+.file-meta b{color:var(--muted);font-weight:400}
+
+.meter{display:flex;gap:3px;margin:10px 0 14px}
+.meter i{
+  flex:1;height:4px;background:rgba(236,233,226,.1);
+}
+.meter i.on{background:var(--accent);box-shadow:0 0 8px rgba(255,90,31,.35)}
+
+.sect{border-top:1px solid rgba(236,233,226,.09);padding-top:10px;margin-top:12px}
+.sect-head{
+  display:flex;align-items:center;gap:7px;
+  font-size:11.5px;letter-spacing:.1em;color:var(--muted);margin-bottom:8px;
+}
+.sect-head::before{content:"";width:2px;height:9px;background:var(--line-2)}
+.sect-head b{
+  margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--paper);font-weight:500;
+}
+
+.link-list{display:flex;flex-direction:column;gap:1px}
+.link-list li{
+  display:flex;align-items:center;gap:8px;padding:6px 2px;
+  border-bottom:1px solid rgba(236,233,226,.05);
+}
+.link-list .no{font-family:var(--font-mono);font-size:9px;color:var(--dim);width:18px}
+.link-list .nm{font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.link-list .mutual{
+  font-family:var(--font-mono);font-size:9px;color:var(--dim);letter-spacing:.06em;
+}
+.link-list .act{
+  font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;
+  border:1px solid var(--line);padding:2px 7px;color:var(--muted);
+  transition:color .15s,border-color .15s;
+}
+.link-list .act:hover{color:var(--paper);border-color:var(--line-2)}
+.link-list .act.danger:hover{color:var(--accent);border-color:rgba(255,90,31,.5)}
+.link-list .empty{color:var(--dim);font-size:11px;padding:10px 2px}
+
+.route-row{display:flex;gap:7px}
+.route-row select{
+  flex:1;min-width:0;appearance:none;
+  border:1px solid var(--line);background:rgba(255,255,255,.02);
+  padding:7px 26px 7px 9px;font-size:11.5px;color:var(--paper);
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 13px) calc(50% + 1px),calc(100% - 8px) calc(50% + 1px);
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+}
+.route-row select:focus{border-color:rgba(255,90,31,.45)}
+.route-out{margin-top:9px;font-size:11.5px;color:var(--muted);line-height:1.7}
+.route-out .fail{color:rgba(255,90,31,.85)}
+.route-out .loading{color:var(--dim);font-family:var(--font-mono);letter-spacing:.12em}
+.route-deg{
+  display:inline-block;font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;
+  color:var(--accent);border:1px solid rgba(255,90,31,.35);
+  padding:1px 6px;margin-bottom:6px;
+}
+.route-chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px;color:var(--paper)}
+.route-chain .arrow{color:var(--dim);font-size:10px}
+.route-chain .hop{
+  font-size:11.5px;padding:1px 5px;background:rgba(255,255,255,.05);
+  border-left:2px solid rgba(255,90,31,.5);
+}
+.route-common{margin-top:6px;font-size:10.5px;color:var(--dim)}
+
+/* ======================================================================
+   底部统计带
+   ====================================================================== */
+.belt{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 320px;
+  border-top:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(16,19,22,.94),rgba(8,9,11,.96));
+}
+.stat{
+  padding:11px 16px 9px;border-right:1px solid var(--line);
+  display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;
+  align-items:end;column-gap:10px;
+}
+.stat i{
+  grid-column:1;font-family:var(--font-mono);font-size:8.5px;font-style:normal;
+  letter-spacing:.16em;color:var(--dim);
+}
+.stat b{
+  grid-row:1 / span 2;grid-column:2;justify-self:end;
+  font-family:var(--font-display);font-size:30px;line-height:1;
+  font-variant-numeric:tabular-nums;letter-spacing:.01em;
+}
+.stat span{
+  grid-column:1;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.14em;color:var(--dim);
+}
+.belt .sys{
+  border-right:0;display:flex;flex-direction:column;justify-content:center;gap:3px;
+  font-family:var(--font-mono);font-size:8.5px;letter-spacing:.12em;color:var(--dim);
+  padding:0 16px;
+}
+.belt .sys b{color:var(--muted);font-size:9.5px;font-weight:400;letter-spacing:.14em}
+
+/* ======================================================================
+   弹窗 / 提示
+   ====================================================================== */
+.veil{
+  position:fixed;inset:0;z-index:60;display:grid;place-items:center;
+  background:rgba(4,5,6,.72);backdrop-filter:blur(4px);
+  animation:veilIn .2s var(--ease) both;
+}
+@keyframes veilIn{from{opacity:0}to{opacity:1}}
+.veil[hidden]{display:none}
+.dialog{
+  position:relative;width:min(430px,92vw);
+  background:linear-gradient(170deg,#15181B,#0B0D0F 70%);
+  border:1px solid var(--line-2);
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+  animation:dialogIn .24s var(--ease) both;
+  padding-top:2px;
+}
+@keyframes dialogIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+.dialog .strip{
+  height:2px;
+  background:repeating-linear-gradient(45deg,var(--accent) 0 8px,transparent 8px 16px);
+  opacity:.7;
+}
+.dlg-head{
+  display:flex;align-items:baseline;gap:10px;padding:16px 20px 10px;
+}
+.dlg-head span{font-family:var(--font-display);font-size:16px;letter-spacing:.08em}
+.dlg-head em{
+  font-family:var(--font-mono);font-size:8.5px;letter-spacing:.2em;color:var(--dim);font-style:normal;
+}
+.dlg-body{padding:6px 20px 18px}
+.dlg-body label{
+  display:block;font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;
+  color:var(--dim);margin-bottom:7px;text-transform:uppercase;
+}
+.dlg-body input{
+  width:100%;border:1px solid var(--line);background:rgba(255,255,255,.03);
+  padding:10px 12px;font-size:13.5px;letter-spacing:.04em;
+}
+.dlg-body input:focus{border-color:rgba(255,90,31,.5);background:rgba(255,90,31,.04)}
+.dlg-note{margin-top:9px;font-size:10.5px;color:var(--dim);line-height:1.7}
+.dlg-note.warn{color:rgba(255,90,31,.8)}
+.dlg-foot{
+  display:flex;justify-content:flex-end;gap:9px;padding:12px 20px 18px;
+  border-top:1px solid rgba(236,233,226,.07);
+}
+.dlg-foot button{min-width:92px;text-align:center}
+
+.toasts{position:fixed;right:18px;bottom:88px;z-index:80;display:flex;flex-direction:column;gap:7px;align-items:flex-end}
+.toast{
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;
+  background:rgba(14,16,19,.96);border:1px solid var(--line);
+  border-left:2px solid var(--accent);
+  padding:9px 13px;max-width:340px;color:var(--muted);
+  animation:toastIn .26s var(--ease) both;
+}
+.toast.err{border-left-color:#E0483A;color:#E8A79F}
+.toast.out{animation:toastOut .2s var(--ease) both}
+@keyframes toastIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateX(14px)}}
+
+/* ======================================================================
+   响应式
+   ====================================================================== */
+@media (max-width:1180px){
+  /* 中等宽度仍保持三栏，只收窄两侧，把空间留给拓扑图 */
+  .workspace{grid-template-columns:206px minmax(0,1fr) 300px}
+  .legend{display:none}
+  .detail-panel .file{padding:10px 11px 14px}
+  .belt{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .belt .sys{display:none}
+  .ticker{display:none}
+}
+@media (max-width:860px){
+  .shell{grid-template-rows:60px minmax(0,1fr) 64px}
+  .bar{padding:0 12px;gap:8px}
+  .brand-text p{display:none}
+  .brand-text h1{font-size:17px}
+  .clock{display:none}
+  .workspace{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:88px minmax(300px,1fr) 306px;
+    padding:8px;gap:8px;
+  }
+  .roster-panel{grid-row:1;min-width:0}
+  .roster{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:7px}
+  .op{flex:0 0 auto;display:flex;gap:6px;border:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 9px}
+  .op .dg{display:none}
+  .op .nm{font-size:12px}
+  .search-row{display:none}
+  .panel-foot{display:none}
+  .map-panel{grid-row:2;min-width:0}
+  .detail-panel{grid-row:3;min-width:0}
+  .detail-panel .file{display:block}
+  .belt{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .stat b{font-size:22px}
+  .stat i{font-size:10px}
+  .stat span{display:none}
+  .hud-bl,.hud-tl{font-size:8px}
+  .hud-br{display:none}
+  .toasts{bottom:74px;right:10px}
+}
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="vignette"></div>
+
+<div class="shell">
+  <!-- ============================ 顶栏 ============================ -->
+  <header class="bar">
+    <div class="brand">
+      <div class="mark">RI</div>
+      <div class="brand-text">
+        <h1>干员协作网络</h1>
+        <p>Rhodes Island · HR Terminal 07</p>
+      </div>
+    </div>
+
+    <div class="ticker">
+      <span class="pulse"></span>
+      <span id="tickerText">SYS // 邻接表已同步 · 无向图 · 安全等级 3</span>
+    </div>
+
+    <div class="bar-right">
+      <div class="clock"><b id="clock">--:--:--</b><i>CST</i></div>
+      <button class="btn-line" id="btnReset">重载示例</button>
+      <button class="btn-solid" id="btnNew">登记干员</button>
+    </div>
+  </header>
+
+  <!-- ============================ 工作区 ============================ -->
+  <main class="workspace">
+    <!-- 干员列表 -->
+    <section class="panel roster-panel">
+      <div class="panel-head">
+        <span class="zh">干员档案</span>
+        <span class="en">Operator Index</span>
+        <span class="badge" id="rosterCount">00</span>
+      </div>
+      <div class="search-row">
+        <input id="search" type="search" placeholder="检索代号 / SEARCH" autocomplete="off" spellcheck="false" />
+        <span class="key">/</span>
+      </div>
+      <ul class="roster" id="roster"></ul>
+      <div class="panel-foot"><span>连接度</span><span>LINK</span></div>
+    </section>
+
+    <!-- 拓扑 -->
+    <section class="panel map-panel">
+      <div class="panel-head">
+        <span class="zh">协作链路拓扑</span>
+        <span class="en">Network Topology</span>
+        <div class="map-head-tools">
+          <div class="legend">
+            <i class="dot-i"></i><span>干员</span>
+            <i class="line-i"></i><span>协作</span>
+            <i class="path-i"></i><span>最短链路</span>
+            <i class="ring-i"></i><span>环 = BFS 跳数</span>
+          </div>
+        </div>
+      </div>
+      <div class="map-stage" id="stage">
+        <div class="watermark">RHODES ISLAND</div>
+        <svg id="graph" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <radialGradient id="stageGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(255,90,31,.12)" />
+              <stop offset="100%" stop-color="rgba(255,90,31,0)" />
+            </radialGradient>
+          </defs>
+          <g id="gGrid"></g>
+          <g id="gRings"></g>
+          <g id="gEdges"></g>
+          <g id="gTrace"></g>
+          <g id="gNodes"></g>
+        </svg>
+        <div class="hud hud-tl">Node Map // Unweighted · Undirected</div>
+        <div class="hud hud-tr" id="hudPath">No Path Selected</div>
+        <div class="hud hud-bl">Adjacency List · O(V+E)</div>
+        <div class="hud hud-br" id="hudHint">选择一名干员以展开档案</div>
+      </div>
+    </section>
+
+    <!-- 详情 -->
+    <section class="panel detail-panel" id="detail"></section>
+  </main>
+
+  <!-- ============================ 统计 ============================ -->
+  <footer class="belt" id="belt"></footer>
+</div>
+
+<div class="veil" id="veil" hidden>
+  <div class="dialog" id="dialog"></div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+
+/* ================================ 基础工具 ================================ */
+const NS = 'http://www.w3.org/2000/svg';
+const $  = (sel, root = document) => root.querySelector(sel);
+
+const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[ch]));
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+function svgEl(name, attrs) {
+  const node = document.createElementNS(NS, name);
+  if (attrs) {
+    for (const key of Object.keys(attrs)) node.setAttribute(key, attrs[key]);
+  }
+  return node;
+}
+
+async function get(url) {
+  const res = await fetch(url);
+  const data = await res.json().catch(() => null);
+  if (!data) throw new Error('接口返回异常（HTTP ' + res.status + '）');
+  return data;
+}
+
+function post(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {})
+  }).then((res) => res.json().catch(() => null)).then((data) => {
+    if (!data) throw new Error('接口返回异常');
+    return data;
+  });
+}
+
+/* ================================ 状态 ================================ */
+const state = {
+  users: [],
+  edges: [],
+  stats: null,
+  pos: new Map(),
+  rings: [],            /* [{ hop:k, r:px }] BFS 跳数环 */
+  selected: null,
+  recommend: [],
+  component: null,      /* { ids:[], count:n } */
+  showComponent: false,
+  path: null,           /* { degree, ids, names, target, common } */
+  filter: ''
+};
+
+/* ================================ 渲染：统计 ================================ */
+function renderStats() {
+  const s = state.stats || {};
+  const avg = Number(s.avgDegree || 0).toFixed(2);
+  $('#belt').innerHTML = `
+    <div class="stat"><i>注册干员</i><span>OPERATORS</span><b>${s.userCount || 0}</b></div>
+    <div class="stat"><i>协作链路</i><span>LINKS</span><b>${s.edgeCount || 0}</b></div>
+    <div class="stat"><i>孤立个体</i><span>ISOLATED</span><b>${s.isolated || 0}</b></div>
+    <div class="stat"><i>平均连接</i><span>AVG DEGREE</span><b>${avg}</b></div>
+    <div class="sys">
+      <span>SECURITY LEVEL <b>3</b> · PRTS LINK <b>STABLE</b></span>
+      <span>MAX DEG <b>${s.maxDegree ?? '-'}</b> · MIN DEG <b>${s.minDegree ?? '-'}</b></span>
+      <span>STORAGE <b>social_network_data.txt</b></span>
+    </div>`;
+
+  $('#tickerText').textContent =
+    'SYS // ' + (s.userCount || 0) + ' OPERATORS · ' + (s.edgeCount || 0) +
+    ' LINKS · ADJACENCY LIST / BFS · 安全等级 3';
+}
+
+/* ================================ 渲染：列表 ================================ */
+function renderRoster() {
+  const keyword = state.filter.trim().toLowerCase();
+  const rows = state.users.filter((u) => {
+    if (!keyword) return true;
+    return u.name.toLowerCase().includes(keyword) || String(u.id) === keyword;
+  });
+
+  $('#rosterCount').textContent = pad2(state.users.length);
+  $('#roster').innerHTML = rows.length
+    ? rows.map((u) => `
+        <li class="op${u.id === state.selected ? ' active' : ''}" data-id="${u.id}">
+          <span class="no">${pad2(u.id)}</span>
+          <span class="nm">${esc(u.name)}</span>
+          <span class="dg"><b>${u.degree}</b></span>
+        </li>`).join('')
+    : '<li class="empty-row">没有匹配的干员</li>';
+}
+
+/* ================================ 布局：BFS 同心环 ================================ */
+/* 画布坐标 = CSS 像素：viewBox 与容器同尺寸，节点文字始终按设计尺寸渲染。
+   布局规则：连通分量各自成团，最大分量居中；分量内以度数最高的干员为圆心，
+   按 BFS 层数分环（第 k 跳落在第 k 圈），层级即半径——和「最短链路/朋友圈」的语义一致。 */
+function stageBox() {
+  const svg = $('#graph');
+  return {
+    w: Math.max(360, svg.clientWidth || 1000),
+    h: Math.max(260, svg.clientHeight || 700)
+  };
+}
+
+function mean(values) {
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
+}
+
+/* 单个连通分量：圆心 + 按 BFS 层级分环（椭圆环，适配宽而扁的画布） */
+function placeCluster(ids, cx, cy, rx, ry, pos, adj) {
+  const hub = ids.reduce((best, id) => (adj.get(id).length > adj.get(best).length ? id : best), ids[0]);
+  const level = new Map([[hub, 0]]);
+  const queue = [hub];
+  const ordered = [hub];
+
+  while (queue.length) {
+    const v = queue.shift();
+    for (const w of adj.get(v)) {
+      if (level.has(w) || !ids.includes(w)) continue;
+      level.set(w, level.get(v) + 1);
+      queue.push(w);
+      ordered.push(w);
+    }
+  }
+
+  const maxLevel = Math.max(0, ...ordered.map((id) => level.get(id)));
+
+  const byLevel = new Map();
+  for (const id of ordered) {
+    const l = level.get(id);
+    if (!byLevel.has(l)) byLevel.set(l, []);
+    byLevel.get(l).push(id);
+  }
+
+  /* 半径按「同层节点弧长间距」自适应，保证层内节点不拥在一起 */
+  const gap = 96;
+  const ratioY = ry / rx;
+  const radii = new Map();
+  let prevX = 0;
+  for (const l of [...byLevel.keys()].sort((a, b) => a - b)) {
+    if (!l) { radii.set(0, 0); continue; }
+    const count = byLevel.get(l).length;
+    const need = (count * gap) / (Math.PI * 2);
+    const ex = Math.min(rx, Math.max(need, prevX + gap * 0.62));
+    radii.set(l, ex);
+    prevX = ex;
+  }
+
+  /* 环算完后整体放大，尽量占满画布（间距等比放大，不会挤到一起） */
+  const maxRing = Math.max(0, ...radii.values());
+  const zoom = Math.min(2.4, (rx * 0.96) / Math.max(maxRing, 1));
+  if (zoom > 1) for (const [l, r] of radii) if (l) radii.set(l, r * zoom);
+
+  for (const [l, group] of byLevel) {
+    if (!l) { pos.set(group[0], { x: cx, y: cy }); continue; }
+
+    const ex = radii.get(l);
+    const ey = ex * ratioY;
+    /* 按「父节点方位」排序后再均匀铺开，减少连线交叉 */
+    const ranked = group.map((id) => {
+      const parents = adj.get(id).filter((p) => level.get(p) === l - 1 && pos.has(p));
+      const bases = parents.map((p) => {
+        const point = pos.get(p);
+        return Math.atan2((point.y - cy) / (ey || 1), (point.x - cx) / (ex || 1));
+      });
+      return { id, base: bases.length ? mean(bases) : 0 };
+    }).sort((a, b) => a.base - b.base);
+
+    const count = ranked.length;
+    const twist = l % 2 ? Math.PI / count : 0;
+    ranked.forEach((item, i) => {
+      const angle = (i / count) * Math.PI * 2 - Math.PI / 2 + twist;
+      pos.set(item.id, { x: cx + Math.cos(angle) * ex, y: cy + Math.sin(angle) * ey });
+    });
+  }
+
+  return { level, maxLevel, radii, ratioY };
+}
+
+function runLayout() {
+  const { w: W, h: H } = stageBox();
+  const pad = 56;
+  const n = state.users.length;
+  if (!n) { state.pos = new Map(); state.view = { w: W, h: H }; return; }
+
+  const adj = new Map();
+  for (const user of state.users) adj.set(user.id, []);
+  for (const [a, b] of state.edges) {
+    if (adj.has(a) && adj.has(b)) { adj.get(a).push(b); adj.get(b).push(a); }
+  }
+
+  /* 连通分量（BFS），按规模从大到小 */
+  const comps = [];
+  const seen = new Set();
+  for (const user of state.users) {
+    if (seen.has(user.id)) continue;
+    const ids = [];
+    const queue = [user.id];
+    seen.add(user.id);
+    while (queue.length) {
+      const v = queue.shift();
+      ids.push(v);
+      for (const w of adj.get(v)) {
+        if (seen.has(w)) continue;
+        seen.add(w);
+        queue.push(w);
+      }
+    }
+    comps.push(ids);
+  }
+  comps.sort((a, b) => b.length - a.length);
+
+  const pos = new Map();
+  const short = Math.min(W, H);
+  const rx = Math.min(W * 0.36, H * 0.62);
+  const ry = Math.min(H * 0.42, rx * 0.74);
+  const mainInfo = placeCluster(comps[0], W / 2, H / 2, rx, ry, pos, adj);
+
+  /* 主分量的 BFS 环：第 k 圈 = 距离核心干员 k 跳 */
+  state.rings = [];
+  for (let k = 1; k <= mainInfo.maxLevel; k++) {
+    const rxK = mainInfo.radii.get(k) || mainInfo.radii.get(mainInfo.maxLevel);
+    state.rings.push({ hop: k, rx: rxK, ry: rxK * mainInfo.ratioY });
+  }
+
+  /* 其余分量：贴在画布两侧的空位成团，主体圆环保持干净 */
+  const satellites = comps.slice(1);
+  satellites.forEach((ids, i) => {
+    const slotX = i % 2 === 0 ? 0.135 : 0.865;
+    const slotY = [0.74, 0.26, 0.9, 0.5][Math.floor(i / 2) % 4];
+    const cx = Math.min(W - pad, Math.max(pad, W * slotX));
+    const cy = Math.min(H - pad, Math.max(pad, H * slotY));
+    const size = Math.max(42, short * 0.08);
+    placeCluster(ids, cx, cy, size, size * 0.82, pos, adj);
+  });
+
+  state.pos = pos;
+  state.view = { w: W, h: H };
+}
+
+/* ================================ 绘制：拓扑 ================================ */
+function drawGrid() {
+  const layer = $('#gGrid');
+  layer.innerHTML = '';
+  const { w: W, h: H } = stageBox();
+  const cx = W / 2;
+  const cy = H / 2;
+  const R = Math.min(W, H);
+
+  layer.appendChild(svgEl('circle', { cx, cy, r: R * 0.47, fill: 'url(#stageGlow)' }));
+
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    layer.appendChild(svgEl('line', {
+      x1: cx + Math.cos(angle) * R * 0.06, y1: cy + Math.sin(angle) * R * 0.06,
+      x2: cx + Math.cos(angle) * R * 0.465, y2: cy + Math.sin(angle) * R * 0.465,
+      stroke: 'rgba(236,233,226,.05)', 'stroke-width': 1
+    }));
+  }
+}
+
+/* BFS 跳数环：第 k 圈 = 距离核心干员 k 跳，与布局半径严格对应 */
+function drawRings() {
+  const layer = $('#gRings');
+  layer.innerHTML = '';
+  const { w: W, h: H } = stageBox();
+  const cx = W / 2;
+  const cy = H / 2;
+
+  (state.rings || []).forEach((ring) => {
+    layer.appendChild(svgEl('ellipse', {
+      cx, cy, rx: ring.rx, ry: ring.ry,
+      fill: 'none',
+      stroke: ring.hop % 2 ? 'rgba(236,233,226,.11)' : 'rgba(236,233,226,.055)',
+      'stroke-width': 1,
+      'stroke-dasharray': ring.hop % 2 ? '3 10' : '1 0'
+    }));
+
+    /* 标签放在左下侧，避开节点主分布区 */
+    const tick = Math.PI * 1.12;
+    const mark = svgEl('text', {
+      x: cx + Math.cos(tick) * ring.rx * 0.94,
+      y: cy + Math.sin(tick) * ring.ry * 0.94 + 3,
+      class: 'ring-label'
+    });
+    mark.textContent = 'H' + ring.hop;
+    layer.appendChild(mark);
+  });
+
+  const last = state.rings && state.rings.length ? state.rings[state.rings.length - 1] : null;
+  if (last) {
+    layer.appendChild(svgEl('ellipse', {
+      cx, cy, rx: last.rx + 26, ry: last.ry + 22,
+      fill: 'none',
+      stroke: 'rgba(255,90,31,.2)', 'stroke-width': 1, 'stroke-dasharray': '2 14'
+    }));
+  }
+}
+
+function drawGraph() {
+  const box = stageBox();
+  $('#graph').setAttribute('viewBox', `0 0 ${Math.round(box.w)} ${Math.round(box.h)}`);
+  drawGrid();
+  drawRings();
+  const edgeLayer = $('#gEdges');
+  const nodeLayer = $('#gNodes');
+  const traceLayer = $('#gTrace');
+  edgeLayer.innerHTML = '';
+  nodeLayer.innerHTML = '';
+  traceLayer.innerHTML = '';
+
+  const pos = state.pos;
+
+  for (const [a, b] of state.edges) {
+    const pa = pos.get(a);
+    const pb = pos.get(b);
+    if (!pa || !pb) continue;
+    const line = svgEl('line', {
+      x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, class: 'edge'
+    });
+    line.dataset.a = a;
+    line.dataset.b = b;
+    edgeLayer.appendChild(line);
+  }
+
+  const compact = state.users.length > 44;
+
+  state.users.forEach((user, i) => {
+    const p = pos.get(user.id);
+    if (!p) return;
+
+    const group = svgEl('g', {
+      class: 'node',
+      transform: `translate(${p.x} ${p.y})`
+    });
+    group.dataset.id = user.id;
+
+    const hit = svgEl('circle', { class: 'hit', r: 24 });
+    const ring = svgEl('circle', { class: 'ring', r: compact ? 11 : 14 });
+    const dot = svgEl('circle', { class: 'dot', r: compact ? 3.2 : 4 });
+
+    const no = svgEl('text', { class: 'no', x: 0, y: compact ? -17 : -22 });
+    no.textContent = pad2(user.id);
+
+    const label = svgEl('text', { class: 'label', x: 0, y: compact ? 25 : 30 });
+    label.textContent = user.name;
+
+    group.append(hit, ring, dot, no, label);
+    nodeLayer.appendChild(group);
+  });
+
+  applyHighlight();
+}
+
+/* ================================ 高亮 / 路径 ================================ */
+function applyHighlight() {
+  const selected = state.selected;
+  const neighborSet = new Set();
+
+  if (selected) {
+    for (const [a, b] of state.edges) {
+      if (a === selected) neighborSet.add(b);
+      if (b === selected) neighborSet.add(a);
+    }
+  }
+
+  const component = state.showComponent && state.component
+    ? new Set(state.component.ids)
+    : null;
+
+  const pathIds = state.path ? state.path.ids : [];
+  const pathSet = new Set(pathIds);
+  const pairKey = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
+  const pathPairs = new Set();
+  for (let i = 0; i < pathIds.length - 1; i++) {
+    pathPairs.add(pairKey(pathIds[i], pathIds[i + 1]));
+  }
+
+  document.querySelectorAll('#gNodes .node').forEach((group) => {
+    const id = Number(group.dataset.id);
+    const isNeighbor = neighborSet.has(id);
+    const near = !selected || id === selected || isNeighbor || pathSet.has(id);
+    group.classList.toggle('active', id === selected);
+    group.classList.toggle('neighbor', isNeighbor && id !== selected);
+    group.classList.toggle('in-comp', !!component && component.has(id));
+    group.classList.toggle('dim', !!selected && !near && !(component && component.has(id)));
+  });
+
+  document.querySelectorAll('#gEdges .edge').forEach((line) => {
+    const a = Number(line.dataset.a);
+    const b = Number(line.dataset.b);
+    const isPath = pathPairs.has(pairKey(a, b));
+    const touchesSelection = selected && (a === selected || b === selected);
+    const inComp = component && component.has(a) && component.has(b);
+    const near = !selected || touchesSelection || pathSet.has(a) || pathSet.has(b) || inComp;
+    line.classList.toggle('lit', !!touchesSelection && !isPath);
+    line.classList.toggle('trace-on', isPath);
+    line.classList.toggle('dim', !near);
+  });
+
+  drawTrace(pathIds);
+  updatePathHud();
+}
+
+function drawTrace(ids) {
+  const layer = $('#gTrace');
+  layer.innerHTML = '';
+  if (!ids || ids.length < 2) return;
+
+  const pos = state.pos;
+  let d = '';
+  ids.forEach((id, i) => {
+    const p = pos.get(id);
+    if (!p) return;
+    d += (i === 0 ? 'M' : 'L') + Math.round(p.x) + ' ' + Math.round(p.y);
+  });
+  if (!d) return;
+
+  layer.appendChild(svgEl('path', { d, class: 'trace' }));
+  ids.forEach((id) => {
+    const p = pos.get(id);
+    if (p) layer.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: 3.4, class: 'trace-dot' }));
+  });
+}
+
+function updatePathHud() {
+  const hud = $('#hudPath');
+  if (state.path) {
+    hud.innerHTML = 'DEGREE <b>' + pad2(state.path.degree) + '</b> · ' + state.path.names.join(' → ');
+  } else {
+    hud.textContent = 'No Path Selected';
+  }
+}
+
+/* ================================ 详情面板 ================================ */
+function renderDetail() {
+  const panel = $('#detail');
+
+  if (!state.selected) {
+    panel.innerHTML = `
+      <div class="panel-head">
+        <span class="zh">干员档案</span>
+        <span class="en">Personnel File</span>
+      </div>
+      <div class="placeholder">
+        <div class="big">NO TARGET</div>
+        <div class="sub">从左侧名册或拓扑图中选中一名干员<br />查看协作链路、共同同僚与链路度数</div>
+      </div>`;
+    return;
+  }
+
+  const user = state.users.find((item) => item.id === state.selected);
+  if (!user) return;
+
+  const friends = [];
+  for (const [a, b] of state.edges) {
+    if (a === user.id) friends.push(b);
+    if (b === user.id) friends.push(a);
+  }
+  friends.sort((x, y) => x - y);
+
+  const componentSize = state.component ? state.component.count : null;
+  const meterBlocks = 10;
+  const filled = Math.min(meterBlocks, user.degree);
+
+  const friendRows = friends.length ? friends.map((id) => {
+    const friend = state.users.find((item) => item.id === id);
+    return `
+      <li>
+        <span class="no">${pad2(id)}</span>
+        <span class="nm">${esc(friend ? friend.name : '未知')}</span>
+        <button class="act danger" data-act="unlink" data-id="${id}">解除</button>
+      </li>`;
+  }).join('') : '<li class="empty">暂无可协作记录</li>';
+
+  const recommendRows = state.recommend.length ? state.recommend.map((item) => `
+      <li>
+        <span class="no">${pad2(item.id)}</span>
+        <span class="nm">${esc(item.name)}</span>
+        <span class="mutual">共同 ${item.mutual}</span>
+        <button class="act" data-act="link" data-id="${item.id}">建立</button>
+      </li>`).join('') : '<li class="empty">暂无推荐：好友的好友都已建立协作</li>';
+
+  const targetOptions = state.users
+    .filter((item) => item.id !== user.id)
+    .map((item) => `<option value="${item.id}"${state.path && state.path.target === item.id ? ' selected' : ''}>${pad2(item.id)} · ${esc(item.name)}</option>`)
+    .join('');
+
+  panel.innerHTML = `
+    <div class="panel-head">
+      <span class="zh">干员档案</span>
+      <span class="en">Personnel File</span>
+      <span class="badge">NO.${pad2(user.id)}</span>
+    </div>
+    <div class="file">
+      <div class="file-id"><span class="no">ID ${pad2(user.id)}</span><span class="tag">STATUS · ACTIVE</span><span class="barcode"></span></div>
+      <div class="file-head">
+        <span class="ghost-no" aria-hidden="true">${pad2(user.id)}</span>
+        <h2 class="file-name">${esc(user.name)}</h2>
+      </div>
+      <div class="file-meta">
+        <span>LINK <b>${user.degree}</b></span>
+        <span>COMPONENT <b>${componentSize == null ? '—' : componentSize}</b></span>
+        <span>ROLE <b>OPERATOR</b></span>
+      </div>
+      <div class="meter">${Array.from({ length: meterBlocks }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('')}</div>
+
+      <div class="sect">
+        <div class="sect-head"><span>直接协作</span><b>${friends.length}</b></div>
+        <ul class="link-list">${friendRows}</ul>
+      </div>
+
+      <div class="sect">
+        <div class="sect-head"><span>推荐同僚</span><b>${state.recommend.length}</b></div>
+        <ul class="link-list">${recommendRows}</ul>
+      </div>
+
+      <div class="sect">
+        <div class="sect-head"><span>链路查询</span><b>BFS</b></div>
+        <div class="route-row">
+          <select id="targetSel">${targetOptions}</select>
+          <button class="btn-solid sm" id="btnRoute">计算</button>
+        </div>
+        <div class="route-out" id="routeOut">${routeHtml()}</div>
+      </div>
+
+      <div class="sect">
+        <div class="sect-head"><span>朋友圈</span><b>${componentSize == null ? '—' : componentSize} 人</b></div>
+        <button class="btn-line sm" data-act="component">${state.showComponent ? '取消高亮' : '高亮该朋友圈'}</button>
+      </div>
+    </div>`;
+}
+
+function routeHtml() {
+  if (!state.path) return '选择目标干员，计算最短协作链路';
+
+  const hops = state.path.names.map((name, i) =>
+    `<span class="hop">${esc(name)}</span>` + (i < state.path.names.length - 1 ? '<span class="arrow">→</span>' : '')
+  ).join('');
+
+  const commonText = state.path.common && state.path.common.length
+    ? '共同同僚：' + state.path.common.map((item) => esc(item.name)).join('、')
+    : '共同同僚：无';
+
+  return `<span class="route-deg">${state.path.degree} DEGREE · ${state.path.ids.length - 1} 条边</span>
+    <div class="route-chain">${hops}</div>
+    <div class="route-common">${commonText}</div>`;
+}
+
+/* ================================ 交互：选中 ================================ */
+async function selectUser(id) {
+  state.selected = id;
+  state.path = null;
+  state.showComponent = false;
+  state.component = null;
+  state.recommend = [];
+  renderRoster();
+  renderDetail();
+  applyHighlight();
+  setHint('正在读取干员档案…');
+
+  try {
+    await loadDetail(id);
+  } catch (err) {
+    setHint('档案读取失败');
+    notify(err.message, 'err');
+  }
+}
+
+async function loadDetail(id) {
+  const [recommend, component] = await Promise.all([
+    get('/api/recommend?id=' + id),
+    get('/api/component?id=' + id)
+  ]);
+  if (state.selected !== id) return;
+
+  state.recommend = recommend.ok ? recommend.items : [];
+  state.component = component.ok
+    ? { ids: component.members.map((m) => m.id), count: component.count }
+    : null;
+
+  const user = state.users.find((item) => item.id === id);
+  renderDetail();
+  applyHighlight();
+  setHint(user ? user.name + ' · ' + user.degree + ' 条协作 · 点击节点可切换目标' : '');
+}
+
+/* ================================ 交互：链路查询 ================================ */
+async function computeRoute() {
+  const select = $('#targetSel');
+  if (!select || !state.selected) return;
+  const target = Number(select.value);
+  if (!target) return;
+
+  const out = $('#routeOut');
+  out.innerHTML = '<span class="loading">CALCULATING…</span>';
+
+  try {
+    const path = await get('/api/path?from=' + state.selected + '&to=' + target);
+    if (!path.ok) {
+      state.path = null;
+      out.innerHTML = '<span class="fail">' +
+        (path.code === 'UNREACHABLE' ? '两名干员之间没有协作链路（属于不同朋友圈）' : esc(path.message || '查询失败')) +
+        '</span>';
+      applyHighlight();
+      return;
+    }
+
+    const common = await get('/api/common?a=' + state.selected + '&b=' + target);
+    if (select !== $('#targetSel')) return; /* 面板已重绘 */
+
+    state.path = {
+      degree: path.degree,
+      ids: path.path.map((n) => n.id),
+      names: path.path.map((n) => n.name),
+      target,
+      common: common.ok ? common.common : []
+    };
+    out.innerHTML = routeHtml();
+    applyHighlight();
+  } catch (err) {
+    out.innerHTML = '<span class="fail">' + esc(err.message) + '</span>';
+  }
+}
+
+/* ================================ 交互：增删协作 ================================ */
+async function linkFriend(id) {
+  const res = await post('/api/friends', { a: state.selected, b: id });
+  if (!res.ok) return notify(res.message || '建立协作失败', 'err');
+  notify('已建立协作链路');
+  await reload(state.selected);
+}
+
+async function unlinkFriend(id) {
+  const res = await post('/api/friends/remove', { a: state.selected, b: id });
+  if (!res.ok) return notify(res.message || '解除协作失败', 'err');
+  notify('已解除协作链路');
+  await reload(state.selected);
+}
+
+/* ================================ 数据加载 ================================ */
+async function reload(selected) {
+  const [graph, stats] = await Promise.all([get('/api/graph'), get('/api/stats')]);
+  state.users = graph.users || [];
+  state.edges = graph.edges || [];
+  state.stats = stats;
+
+  const keep = selected != null && state.users.some((u) => u.id === selected);
+  state.selected = keep ? selected : null;
+  state.path = null;
+  state.showComponent = false;
+  state.component = null;
+  state.recommend = [];
+
+  runLayout();
+  drawGraph();
+  renderRoster();
+  renderStats();
+
+  if (state.selected) {
+    renderDetail();
+    await loadDetail(state.selected);
+  } else {
+    renderDetail();
+    setHint('选择一名干员以展开档案');
+  }
+}
+
+/* ================================ 弹窗 ================================ */
+const veil = $('#veil');
+const dialog = $('#dialog');
+let dialogHandler = null;
+
+function openDialog(html, onOk) {
+  dialog.innerHTML = html;
+  veil.hidden = false;
+  dialogHandler = onOk;
+  const focusTarget = dialog.querySelector('input, select, button');
+  if (focusTarget) focusTarget.focus();
+}
+
+function closeDialog() {
+  veil.hidden = true;
+  dialogHandler = null;
+}
+
+veil.addEventListener('mousedown', (event) => {
+  const action = event.target.closest('[data-dlg]');
+  if (action && action.dataset.dlg === 'cancel') { closeDialog(); return; }
+  if (action && action.dataset.dlg === 'ok') {
+    if (dialogHandler) dialogHandler();
+    return;
+  }
+  if (event.target === veil) closeDialog();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !veil.hidden) closeDialog();
+  if (event.key === '/' && document.activeElement !== $('#search')) {
+    event.preventDefault();
+    const search = $('#search');
+    if (search) search.focus();
+  }
+});
+
+function dialogShell(title, en, body, okText) {
+  return `
+    <div class="strip"></div>
+    <div class="dlg-head"><span>${title}</span><em>${en}</em></div>
+    <div class="dlg-body">${body}</div>
+    <div class="dlg-foot">
+      <button class="btn-line" data-dlg="cancel">取消</button>
+      <button class="btn-solid" data-dlg="ok">${okText}</button>
+    </div>`;
+}
+
+/* ================================ 提示 ================================ */
+function notify(text, kind) {
+  const stack = $('#toasts');
+  const item = document.createElement('div');
+  item.className = 'toast' + (kind === 'err' ? ' err' : '');
+  item.textContent = text;
+  stack.appendChild(item);
+  setTimeout(() => {
+    item.classList.add('out');
+    setTimeout(() => item.remove(), 240);
+  }, 3000);
+}
+
+function setHint(text) {
+  $('#hudHint').textContent = text || '';
+}
+
+/* ================================ 事件绑定 ================================ */
+$('#roster').addEventListener('click', (event) => {
+  const row = event.target.closest('.op');
+  if (row) selectUser(Number(row.dataset.id));
+});
+
+$('#graph').addEventListener('click', (event) => {
+  const node = event.target.closest('.node');
+  if (node) selectUser(Number(node.dataset.id));
+});
+
+$('#graph').addEventListener('mousemove', (event) => {
+  const node = event.target.closest('.node');
+  if (!node) return;
+  const id = Number(node.dataset.id);
+  const user = state.users.find((item) => item.id === id);
+  if (user) setHint(user.name + ' · ' + user.degree + ' 条协作');
+});
+
+$('#graph').addEventListener('mouseleave', () => setHint(''));
+
+/* 容器尺寸变化（窗口缩放 / 面板折叠）：按新画布重跑布局，避免节点被裁切 */
+let relayoutTimer = null;
+function relayout() {
+  if (!state.users.length) return;
+  runLayout();
+  drawGraph();
+  applyHighlight();
+}
+new ResizeObserver(() => {
+  clearTimeout(relayoutTimer);
+  relayoutTimer = setTimeout(relayout, 180);
+}).observe($('#stage'));
+
+$('#detail').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-act]');
+  if (!button) {
+    if (event.target.id === 'btnRoute') computeRoute();
+    return;
+  }
+  const action = button.dataset.act;
+  const id = Number(button.dataset.id);
+
+  if (action === 'unlink') unlinkFriend(id);
+  if (action === 'link') linkFriend(id);
+  if (action === 'component') {
+    state.showComponent = !state.showComponent;
+    renderDetail();
+    applyHighlight();
+  }
+});
+
+$('#search').addEventListener('input', (event) => {
+  state.filter = event.target.value;
+  renderRoster();
+});
+
+$('#btnNew').addEventListener('click', () => {
+  openDialog(dialogShell('登记干员', 'New Operator', `
+      <label>代号 / Codename</label>
+      <input id="dlgName" maxlength="20" placeholder="例如：阿米娅" autocomplete="off" />
+      <p class="dlg-note">自动分配干员编号，写入邻接表并立即落盘。最多 63 字节（约 20 个汉字）。</p>
+    `, '确认登记'), async () => {
+    const input = $('#dlgName');
+    const name = input ? input.value.trim() : '';
+    if (!name) return notify('代号不能为空', 'err');
+
+    const res = await post('/api/users', { name });
+    if (!res.ok) return notify(res.message || '登记失败', 'err');
+
+    closeDialog();
+    notify('已登记 ' + name + '（NO.' + pad2(res.id) + '）');
+    await reload(res.id);
+  });
+});
+
+$('#btnReset').addEventListener('click', () => {
+  openDialog(dialogShell('重载示例档案', 'Reset Dataset', `
+      <p class="dlg-note warn">这会清空当前全部干员与协作记录，恢复为罗德岛演示网络（18 名干员 / 21 条链路）。</p>
+      <p class="dlg-note">用于演示或答辩前重置环境，操作不可撤销。</p>
+    `, '确认重置'), async () => {
+    const res = await post('/api/reset');
+    if (!res.ok) return notify(res.message || '重置失败', 'err');
+    closeDialog();
+    notify('已恢复演示网络');
+    await reload(null);
+  });
+});
+
+/* ================================ 时钟 ================================ */
+function tickClock() {
+  const now = new Date();
+  $('#clock').textContent = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map(pad2).join(':');
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ================================ 启动 ================================ */
+(async function boot() {
+  try {
+    renderStats();
+    renderDetail();
+    await reload(null);
+
+    /* 首次进入自动选中连接度最高的干员，让页面一打开就有内容 */
+    const hub = state.users.slice().sort((a, b) => b.degree - a.degree)[0];
+    if (hub) await selectUser(hub.id);
+  } catch (err) {
+    console.error(err);
+    notify('无法连接引擎：' + err.message, 'err');
+    setHint('引擎未就绪');
+  }
+})();
+</script>
+</body>
+</html>

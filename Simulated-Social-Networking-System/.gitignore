@@ -1,0 +1,4 @@
+social_network_data.txt
+tests/out*.txt
+server-*.log
+node_modules/
