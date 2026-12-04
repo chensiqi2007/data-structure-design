@@ -1,15 +1,16 @@
 # data-structure-design
 
-本仓库收录数据结构课程的两套完整落地项目，外加一个独立维护的桌面应用：
+本仓库收录数据结构课程的三套完整落地项目，外加一个独立维护的桌面应用：
 
 | 项目 | 主题 | 技术栈 | 目录 |
 | --- | --- | --- | --- |
 | Time Music Player | 桌面音乐播放器 | Tauri 2 + Vue 3 + TypeScript + Rust | [独立仓库](https://github.com/chensiqi2007/time-music-player) |
 | 模拟抖音评论系统 | 多叉树 · 森林 · 深度限制 | C + Node.js(Express) + 单页前端 | [`Simulated-Review-System/`](./Simulated-Review-System) |
 | 干员协作网络（社交网络系统） | 邻接表 · 无向图 · BFS/DFS | C + Node.js（零依赖）+ 单页前端 | [`Simulated-Social-Networking-System/`](./Simulated-Social-Networking-System) |
+| 数据结构吃豆人 (Pac-Man) | 单链表 · 循环队列/图BFS · 顺序表/排序 · 二叉树 | C++14（闭源加密 SDK）+ WASM + Canvas 前端 | [`Pacman-Game/`](./Pacman-Game) |
 
-两个课程项目走的是同一套骨架：**C 引擎持有数据结构，Node 中间层只做接口与进程管理，单页前端只负责呈现**。
-页面上的每个结果都是 C 算出来的，不是前端二次实现——这样「数据结构」才是真的在跑，而不是摆在那里。
+课程项目走的是同一套骨架：**C/C++ 引擎持有数据结构与核心逻辑，前端只负责呈现与输入**。
+页面上的每个结果都是底层 C/C++ 算出来的，不是前端二次实现——这样「数据结构」才是真的在跑，而不是摆在那里。
 
 ---
 
@@ -184,9 +185,52 @@ cd Simulated-Social-Networking-System
 
 ---
 
-## 两个课程项目的共同约定
+## 4. 数据结构吃豆人（Pacman-Game）
 
-- **单一数据源**：数据结构和算法只在 C 里实现一份，Node 与前端都不复制逻辑。
-- **一键脚本**：`build.ps1` 编译、`start.ps1` 起服务并开浏览器，`README.md` 写清架构/复杂度/评审/测试。
-- **数据落在引擎旁边**：引擎以自身目录为工作目录读写数据文件，`node_modules`、日志与数据文件都在 `.gitignore` 里。
-- **可验证**：两套都带独立临时目录的回归测试，并在接口层逐条实测过。
+基于闭源引擎接口（`IGame`）构建的 C++14 吃豆人工程，同时提供 **Windows 控制台版** 与 **WebAssembly 前端 Canvas 版**。
+
+### 架构
+
+```text
+浏览器 (web/index.html + app.js)      暗色霓虹街机 Canvas + 技能树/排行榜面板
+        │  TypedArray 零拷贝缓冲 + C-ABI
+        ▼
+C++14 WASM / Win64 核心               ds/ 手写数据结构 + game/PacmanGame
+        │  构建期自动校验解包（sdk/nebula/vault/*.nse）
+        ▼
+闭源引擎 SDK（仅公开头文件 + 加密静态库）
+```
+
+### 数据结构与功能
+
+| 功能模块 | 数据结构 / 算法 | 说明 |
+| --- | --- | --- |
+| 豆子管理 | 单链表 `DotLinkedList` | 迷宫豆子初始化插入、吃豆按坐标删除、遍历同步与计数 |
+| 幽灵追踪 | 循环队列 `CircularQueue` + 网格图 `GridGraph` | BFS 最短路径追踪吃豆人，支持前驱回溯与广度优先遍历序列 |
+| 排行榜 | 顺序表 `SeqList` + 冒泡 / 选择 / 快速排序 | 固定容量顺序表记录，默认快排降序；控制台持久化 `leaderboard.txt`，前端 `localStorage` |
+| 技能树 | 二叉树 `SkillTree` | 先序遍历、总结点数（7）/ 深度（3）/ 叶子数（4）统计；按分数解锁并实际生效（加速、+1 命、穿墙、无敌） |
+
+### 引擎封装与加密
+
+- `sdk/nebula/include/engine/` 仅暴露最小接口头文件，不包含引擎内部源码。
+- 静态库经 `strip` 剥离调试符号后，通过 `sdk_vault.py`（Random Salt + SHA-256 CTR + HMAC-SHA256）加密封存为 `.nse` 文件；构建时自动解包到临时目录并开启 `-s -Wl,--gc-sections`，构建结束立即清理。
+
+### 快速开始
+
+```powershell
+cd Pacman-Game
+.\build.ps1 -Test       # 运行 C++ 数据结构与玩法单元测试
+.\build.ps1             # 构建控制台版 build\pacman.exe
+.\serve_web.ps1         # 启动前端服务，访问 http://127.0.0.1:8788/
+```
+
+完整说明见 [`Pacman-Game/README.md`](./Pacman-Game/README.md)。
+
+---
+
+## 课程项目的共同约定
+
+- **单一数据源**：数据结构和算法只在底层 C/C++ 里实现一份，前端不复制核心逻辑。
+- **一键脚本**：提供 `build.ps1`、`start.ps1` / `serve_web.ps1` 一键编译与启动，`README.md` 写清架构、数据结构与测试。
+- **数据落在引擎旁边**：数据文件与构建产物均已加入 `.gitignore`。
+- **可验证**：均配备回归测试或单元/WASM 烟测。
