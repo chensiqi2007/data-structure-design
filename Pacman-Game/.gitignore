@@ -1,0 +1,6 @@
+build/
+*.exe
+*.a
+*.o
+leaderboard.txt
+test_lb_tmp.txt

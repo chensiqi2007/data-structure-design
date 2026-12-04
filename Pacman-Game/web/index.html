@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数据结构吃豆人 · NebulaSparkEngine WASM</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="badge">C++14 WASM</span>
+        <h1>数据结构吃豆人</h1>
+      </div>
+      <div class="controls-bar">
+        <label class="name-field">
+          <span>玩家</span>
+          <input id="playerName" type="text" maxlength="15" value="You" placeholder="输入名字" />
+        </label>
+        <button id="btnStart" class="btn primary">开始 / 重开</button>
+        <button id="btnPause" class="btn">暂停</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="board-panel">
+        <div class="canvas-wrap">
+          <canvas id="gameCanvas" width="560" height="588"></canvas>
+          <div id="overlay" class="overlay hidden">
+            <div class="overlay-card">
+              <h2 id="overlayTitle">Game Over</h2>
+              <p id="overlayDesc">得分已自动计入排行榜</p>
+              <button id="btnOverlayRestart" class="btn primary">再来一局</button>
+            </div>
+          </div>
+        </div>
+        <div class="dpad-row">
+          <div class="hint">操作：键盘 WASD / 方向键移动，空格暂停</div>
+          <div class="dpad">
+            <button class="dpad-btn" data-dir="1" aria-label="上">▲</button>
+            <div class="dpad-mid">
+              <button class="dpad-btn" data-dir="3" aria-label="左">◀</button>
+              <button class="dpad-btn" data-dir="2" aria-label="下">▼</button>
+              <button class="dpad-btn" data-dir="4" aria-label="右">▶</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="card hud-card">
+          <h2>实时状态</h2>
+          <div class="hud-stats">
+            <div class="stat">
+              <span class="label">Score</span>
+              <span id="statScore" class="value accent">0</span>
+            </div>
+            <div class="stat">
+              <span class="label">Lives</span>
+              <span id="statLives" class="value">3</span>
+            </div>
+            <div class="stat">
+              <span class="label">Dots Left (链表)</span>
+              <span id="statDots" class="value">0</span>
+            </div>
+            <div class="stat">
+              <span class="label">Status</span>
+              <span id="statStatus" class="value">Running</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card skill-card">
+          <div class="card-head">
+            <h2>技能树 (二叉树)</h2>
+            <span class="sub">随分数自动解锁并生效</span>
+          </div>
+          <div class="tree-visual">
+            <div class="tree-node root unlocked">RootSkill</div>
+            <div class="tree-branches">
+              <div class="branch">
+                <div class="tree-node mid unlocked">Attack</div>
+                <div class="leaf-row">
+                  <div id="skillAccel" class="tree-node leaf">
+                    <strong>Accelerate</strong>
+                    <small>100分 · 移速提升</small>
+                  </div>
+                  <div id="skillLife" class="tree-node leaf">
+                    <strong>More One Life</strong>
+                    <small>250分 · 生命 +1</small>
+                  </div>
+                </div>
+              </div>
+              <div class="branch">
+                <div class="tree-node mid unlocked">Defense</div>
+                <div class="leaf-row">
+                  <div id="skillWall" class="tree-node leaf">
+                    <strong>Cross Wall</strong>
+                    <small>400分 · 穿墙 x1</small>
+                  </div>
+                  <div id="skillUnbeat" class="tree-node leaf">
+                    <strong>Unbeatable</strong>
+                    <small>600分 · 无敌 5s</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tree-metrics">
+            <span>Total Skills: <strong id="treeCount">7</strong></span>
+            <span>Skills Level: <strong id="treeDepth">3</strong></span>
+            <span>Real Powerful Skills: <strong id="treeLeaves">4</strong></span>
+          </div>
+        </section>
+
+        <section class="card lb-card">
+          <div class="card-head">
+            <h2>排行榜 (顺序表 + 快排)</h2>
+            <button id="btnResetLb" class="btn small">重置</button>
+          </div>
+          <ol id="leaderboardList" class="lb-list"></ol>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
